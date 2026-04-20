@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Digital Earth Sphere</title>
+    <style>
+        /* CSS for a fashionable, digitally enhanced space scene */
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000000; /* Deep space black */
+            font-family: 'Courier New', Courier, monospace;
+        }
+        
+        #globeViz {
+            width: 100vw;
+            height: 100vh;
+            cursor: grab;
+        }
+
+        #globeViz:active {
+            cursor: grabbing;
+        }
+
+        /* Overlay UI for enhanced acceptance */
+        .info-panel {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            color: #00ffcc;
+            background: rgba(0, 15, 10, 0.85);
+            padding: 20px;
+            border: 1px solid #00ffcc;
+            border-radius: 12px;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.4);
+            backdrop-filter: blur(5px);
+        }
+
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        p {
+            margin: 5px 0;
+            font-size: 0.9rem;
+        }
+    </style>
+    
+    <script src="https://unpkg.com/three"></script>
+    <script src="https://unpkg.com/globe.gl"></script>
+</head>
+<body>
+
+    <div class="info-panel">
+        <h2>Global Observation Core</h2>
+        <p><strong>System:</strong> Online & Active</p>
+        <p><strong>Rotation Axis:</strong> Automated</p>
+        <p><em>Interact: Scroll to zoom, click/drag to rotate.</em></p>
+        <p><em>Hover over borders for data & time metrics.</em></p>
+    </div>
+
+    <div id="globeViz"></div>
+
+    <script>
+        // 1. Initialize the 3D Sphere mathematically
+        const world = Globe()
+            (document.getElementById('globeViz'))
+            .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-dark.jpg') // Base map
+            .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png') // Topographical depth
+            .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png') // Space environment
+            .showAtmosphere(true)
+            .atmosphereColor('#00ffcc')
+            .atmosphereAltitude(0.15);
+
+        // 2. Fetch the geometric data for borders
+        // Note: For towns/provinces, you would swap this URL with highly granular Mapbox or GeoJSON APIs.
+        fetch('https://raw.githubusercontent.com/vasturiano/globe.gl/master/example/datasets/ne_110m_admin_0_countries.geojson')
+            .then(res => res.json())
+            .then(countries => {
+                world.polygonsData(countries.features)
+                    .polygonCapColor(() => 'rgba(0, 255, 204, 0.05)')
+                    .polygonSideColor(() => 'rgba(0, 255, 204, 0.15)')
+                    .polygonStrokeColor(() => '#00ffcc') // Glowing neon borders
+                    
+                    // 3. Algorithmic Hover Display (Data & Time)
+                    .polygonLabel(({ properties: d }) => {
+                        // Dynamically calculate approximate time based on Javascript Date metrics
+                        const now = new Date();
+                        const timeString = now.toLocaleTimeString('en-US', { timeZone: 'UTC' });
+                        
+                        return `
+                            <div style="background: rgba(0, 20, 15, 0.9); padding: 12px; border: 1px solid #00ffcc; border-radius: 8px; color: #fff; font-family: 'Courier New', monospace; box-shadow: 0 0 10px rgba(0,255,204,0.5);">
+                                <b style="color: #00ffcc; font-size: 1.1em; text-transform: uppercase;">${d.ADMIN}</b><br />
+                                Region Code: ${d.ISO_A2}<br />
+                                Est. Population: ${d.POP_EST.toLocaleString()}<br />
+                                System UTC Time: ${timeString}
+                            </div>
+                        `;
+                    })
+                    // 4. Interactive Elevation on Hover
+                    .onPolygonHover(hoverD => {
+                        world.polygonAltitude(d => d === hoverD ? 0.12 : 0.04)
+                             .polygonCapColor(d => d === hoverD ? 'rgba(0, 255, 204, 0.6)' : 'rgba(0, 255, 204, 0.05)');
+                    })
+                    .polygonsTransitionDuration(300);
+            });
+
+        // 5. Physics and Gravitational Rotation Controls
+        world.controls().autoRotate = true;
+        world.controls().autoRotateSpeed = 1.0; // The continuous spinning speed on its axis
+        world.controls().enableZoom = true;
+        world.controls().minDistance = 150; // Prevents zooming through the core of the Earth
+        world.controls().maxDistance = 600; // Prevents zooming too far into deep space
+        
+        // 6. Responsive Algorithmic Resizing
+        window.addEventListener('resize', () => {
+            world.width(window.innerWidth);
+            world.height(window.innerHeight);
+        });
+    </script>
+</body>
+</html>
